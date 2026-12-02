@@ -390,7 +390,7 @@
 							"value": "adls_csv",
 							"activities": [
 								{
-									"name": "Ingest CSV from Source to Landing",
+									"name": "Copy data1",
 									"type": "Copy",
 									"dependsOn": [],
 									"policy": {
@@ -402,55 +402,8 @@
 									},
 									"userProperties": [],
 									"typeProperties": {
-										"source": {
-											"type": "BinarySource",
-											"storeSettings": {
-												"type": "AzureBlobFSReadSettings",
-												"recursive": false,
-												"modifiedDatetimeStart": {
-													"value": "@variables('watermark_value')",
-													"type": "Expression"
-												},
-												"deleteFilesAfterCompletion": false
-											},
-											"formatSettings": {
-												"type": "BinaryReadSettings"
-											}
-										},
-										"sink": {
-											"type": "BinarySink",
-											"storeSettings": {
-												"type": "AzureBlobFSWriteSettings"
-											}
-										},
 										"enableStaging": false
-									},
-									"inputs": [
-										{
-											"referenceName": "DS_Csv_binary",
-											"type": "DatasetReference",
-											"parameters": {
-												"folder": {
-													"value": "@activity('Read Table Details').output.firstRow.source_path",
-													"type": "Expression"
-												},
-												"container": "source"
-											}
-										}
-									],
-									"outputs": [
-										{
-											"referenceName": "DS_Csv_binary",
-											"type": "DatasetReference",
-											"parameters": {
-												"folder": {
-													"value": "@concat(\n    activity('Read Table Details').output.firstRow.source_system,\n    '/',\n    activity('Read Table Details').output.firstRow.source_table_name,\n    '/',\n    variables('start_time')\n\n)",
-													"type": "Expression"
-												},
-												"container": "landing"
-											}
-										}
-									]
+									}
 								}
 							]
 						}
