@@ -18,7 +18,7 @@
 					"source": {
 						"type": "AzureSqlSource",
 						"sqlReaderQuery": {
-							"value": "SELECT * FROM ctrl.table_config WHERE table_id = @{pipeline().parameters.table_id}",
+							"value": "select * from ctrl.table_config WHERE table_id=@{pipeline().parameters.table_id}",
 							"type": "Expression"
 						},
 						"queryTimeout": "02:00:00",
@@ -32,7 +32,7 @@
 				}
 			},
 			{
-				"name": "Set Start TIme",
+				"name": "Set Start Time",
 				"type": "SetVariable",
 				"dependsOn": [],
 				"policy": {
@@ -166,7 +166,7 @@
 						{
 							"type": "Query",
 							"text": {
-								"value": "UPDATE ctrl.audit_log\nSET STATUS='SUCCESS', end_time = SYSUTCDATETIME(), records_written = @{activity('Bronze to Silver').output.runOutput}\nWHERE adf_run_id = '@{pipeline().parameters.adf_run_id}' and table_id = @{pipeline().parameters.table_id}",
+								"value": "update ctrl.audit_log\nset status='SUCCESS', end_time=SYSUTCDATETIME(), records_written=@{activity('Bronze to Silver').output.runOutput}\nwhere adf_run_id='@{pipeline().parameters.adf_run_id}' and table_id=@{pipeline().parameters.table_id}",
 								"type": "Expression"
 							}
 						}
@@ -185,7 +185,7 @@
 						]
 					},
 					{
-						"activity": "Set Start TIme",
+						"activity": "Set Start Time",
 						"dependencyConditions": [
 							"Succeeded"
 						]
@@ -199,7 +199,7 @@
 					},
 					"ifTrueActivities": [
 						{
-							"name": "Read Watermark",
+							"name": "Read watermark",
 							"type": "Lookup",
 							"dependsOn": [],
 							"policy": {
@@ -214,7 +214,7 @@
 								"source": {
 									"type": "AzureSqlSource",
 									"sqlReaderQuery": {
-										"value": "SELECT watermark_value FROM ctrl.watermark WHERE table_id = @{pipeline().parameters.table_id}",
+										"value": "select watermark_value from ctrl.watermark where table_id=@{pipeline().parameters.table_id}",
 										"type": "Expression"
 									},
 									"queryTimeout": "02:00:00",
@@ -231,7 +231,7 @@
 							"type": "SetVariable",
 							"dependsOn": [
 								{
-									"activity": "Read Watermark",
+									"activity": "Read watermark",
 									"dependencyConditions": [
 										"Succeeded"
 									]
@@ -243,9 +243,9 @@
 							},
 							"userProperties": [],
 							"typeProperties": {
-								"variableName": "watermark_value",
+								"variableName": "watermarl_value",
 								"value": {
-									"value": "@activity('Read Watermark').output.firstRow.watermark_value",
+									"value": "@activity('Read watermark').output.firstRow.watermark_value",
 									"type": "Expression"
 								}
 							}
@@ -292,7 +292,7 @@
 									{
 										"type": "Query",
 										"text": {
-											"value": "UPDATE ctrl.watermark\nSET watermark_value = SYSUTCDATETIME()\nWHERE table_id = @{pipeline().parameters.table_id}",
+											"value": "update ctrl.watermark\nset watermark_value=SYSUTCDATETIME()\nwhere table_id=@{pipeline().parameters.table_id}",
 											"type": "Expression"
 										}
 									}
@@ -340,7 +340,7 @@
 										"source": {
 											"type": "PostgreSqlV2Source",
 											"query": {
-												"value": "SELECT * from PUBLIC.@{activity('Read Table Details').output.firstRow.source_table_name}\n@{\n    if(equals(activity('Read Table Details').output.firstRow.load_type,'FULL')\n        ,''\n        ,concat(\n                ' where ', activity('Read Table Details').output.firstRow.watermark_column ,' > ', '''' ,variables('watermark_value'), ''''\n        )\n    )\n}",
+												"value": "select * from PUBLIC.@{activity('Read Table Details').output.firstRow.source_table_name}\n@{\n    if(equals(activity('Read Table Details').output.firstRow.load_type,'FULL')\n         ,'',\n         concat(\n            'where ',activity('Read Table Details').output.firstRow.watermark_column  ,' > ', '''',variables('watermarl_value'),''''\n         )\n    )\n\n}",
 												"type": "Expression"
 											},
 											"queryTimeout": "02:00:00"
@@ -372,12 +372,12 @@
 									],
 									"outputs": [
 										{
-											"referenceName": "DS_ADLS_Parquet1",
+											"referenceName": "DS_ADLS_Parquet",
 											"type": "DatasetReference",
 											"parameters": {
 												"container": "landing",
 												"folder": {
-													"value": "@concat(\n    activity('Read Table Details').output.firstRow.source_system,\n    '/',\n    activity('Read Table Details').output.firstRow.source_table_name,\n    '/',\n    variables('start_time')\n\n)",
+													"value": "@concat(\n    activity('Read Table Details').output.firstRow.source_system,\n    '/',\n    activity('Read Table Details').output.firstRow.source_table_name,\n    '/',\n    variables('start_time')\n)",
 													"type": "Expression"
 												}
 											}
@@ -390,7 +390,7 @@
 							"value": "adls_csv",
 							"activities": [
 								{
-									"name": "Ingest CSV from source to landing",
+									"name": "Ingest CSV from source to Landing",
 									"type": "Copy",
 									"dependsOn": [],
 									"policy": {
@@ -408,7 +408,7 @@
 												"type": "AzureBlobFSReadSettings",
 												"recursive": false,
 												"modifiedDatetimeStart": {
-													"value": "@variables('watermark_value')",
+													"value": "@variables('watermarl_value')",
 													"type": "Expression"
 												},
 												"deleteFilesAfterCompletion": false
@@ -444,7 +444,7 @@
 											"type": "DatasetReference",
 											"parameters": {
 												"folder": {
-													"value": "@concat(\n    activity('Read Table Details').output.firstRow.source_system,\n    '/',\n    activity('Read Table Details').output.firstRow.source_table_name,\n    '/',\n    variables('start_time')\n\n)",
+													"value": "@concat(\n    activity('Read Table Details').output.firstRow.source_system,\n    '/',\n    activity('Read Table Details').output.firstRow.source_table_name,\n    '/',\n    variables('start_time')\n)",
 													"type": "Expression"
 												},
 												"container": "landing"
@@ -465,14 +465,14 @@
 			},
 			"adf_run_id": {
 				"type": "string",
-				"defaultValue": "a3"
+				"defaultValue": "a1"
 			}
 		},
 		"variables": {
 			"start_time": {
 				"type": "String"
 			},
-			"watermark_value": {
+			"watermarl_value": {
 				"type": "String"
 			}
 		},
