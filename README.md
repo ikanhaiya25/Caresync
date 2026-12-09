@@ -1,8 +1,38 @@
 # CareSync Health Network — Azure Data Platform (`caresync_adf`)
 
-A metadata-driven **Medallion Architecture** data platform for **CareSync Health Network**, orchestrated with **Azure Data Factory (ADF)** and processed on **Azure Databricks** (Unity Catalog + Delta Lake), using **Azure SQL Database** for control/audit metadata, **Azure Data Lake Storage Gen2 (ADLS)** for landing storage, **Azure Key Vault** for secret management, and **Azure Logic Apps** for run notifications.
+> [!IMPORTANT]
+> **Why This Project Exists:** CareSync Health Network operates across multiple hospitals and external diagnostic/insurance partners. Without an automated, metadata-driven platform, combining internal patient/doctor records with daily partner lab results and insurance feeds is manual, fragile, and leaves clinical and operational reports outdated without anyone noticing.
+
+This repository implements an end-to-end **Medallion Architecture** data platform orchestrated with **Azure Data Factory (ADF)** and processed on **Azure Databricks** (Unity Catalog + Delta Lake), using **Azure SQL Database** for control/audit metadata, **Azure Data Lake Storage Gen2 (ADLS)** for landing storage, **Azure Key Vault** for secret management, and **Azure Logic Apps** for automated run notifications.
 
 For a deep-dive, file-by-file technical reference, see [summary.md](summary.md).
+
+---
+
+## Why CareSync Exists: Background, Problem & Solution Approach
+
+### 1. Background — The Reality Across Hospitals & Partners
+* **Internal hospital systems:** Each hospital maintains core operational data—`hospitals`, `doctors`, and `patients`—inside its own transactional PostgreSQL database.
+* **External partner feeds:** Outside partners deliver daily `lab_results` and updated `insurance_providers` files separately as CSV drops in cloud storage.
+* **Manual consolidation bottleneck:** Bringing these internal databases and external partner files together manually does not scale and introduces human error.
+
+### 2. The Problem — What Breaks Today
+> [!WARNING]
+> Disconnected data sources and manual pipelines mean leadership and care teams cannot trust that their dashboards are complete, current, or accurate.
+
+* **Siloed, unaligned data:** Patient demographics, lab results, and insurance coverage live in different systems and never line up automatically for a unified patient or hospital view.
+* **High friction for growth:** New hospitals, doctors, and partner feeds keep getting added, yet there is no standardized, configuration-driven way to onboard a new source without rewriting pipeline code.
+* **Silent failures & stale reporting:** When a feed is missed or a load fails, reports become outdated—and **nobody notices until the reports are already wrong**.
+
+### 3. Solution Approach — How This Platform Solves It
+> [!TIP]
+> CareSync replaces ad-hoc manual effort with a **metadata-driven, self-auditing Medallion pipeline** that scales to new tables via configuration rows rather than new code.
+
+| Business Pain Point | Engineering Solution | Where It Lives |
+| --- | --- | --- |
+| **No scalable way to onboard new sources** | Metadata-driven ADF framework reads `ctrl.table_config` and `ctrl.watermark` to dynamically run `FULL`, `APPEND`, and `MERGE` loads for PostgreSQL & CSV sources | [create_control_tables.sql](MetadataQueries/create_control_tables.sql), [PL_SOURCE_TO_SILVER_MAIN.json](AzureADF/pipeline/PL_SOURCE_TO_SILVER_MAIN.json) |
+| **Siloed, unaligned raw files & tables** | Step-by-step **Medallion refinement** in Databricks (`Landing` → `Bronze` raw → `Silver` verified/deduplicated → `Gold` business-ready analytics) | [Landing_to_Bronze.ipynb](AzureDataBricks/Landing_to_Bronze.ipynb), [Bronze_to_Silver.ipynb](AzureDataBricks/Bronze_to_Silver.ipynb), [Gold/](AzureDataBricks/Gold/) |
+| **Silent failures & outdated reports** | Automated per-table tracking in `ctrl.audit_log` plus instant status email alerts via Azure Logic Apps on completion or failure | [PL_MASTER.json](AzureADF/pipeline/PL_MASTER.json), [PL_SEND_EMAIL.json](AzureADF/pipeline/PL_SEND_EMAIL.json) |
 
 ---
 

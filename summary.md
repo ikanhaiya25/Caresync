@@ -1,6 +1,37 @@
 # CareSync Health Network (`caresync_adf`) — Technical Summary
 
+> [!IMPORTANT]
+> **Why This Project Exists:** CareSync Health Network spans internal hospital databases and external partner feeds. Combining them manually is slow, unscalable, and causes silent reporting errors. This project establishes an automated, metadata-driven Lakehouse platform that unifies all sources, scales via configuration, and alerts teams immediately when anything fails.
+
 This document provides a comprehensive technical summary of every component, file, pipeline, SQL script, Databricks notebook, and data mapping in the `caresync_adf` repository.
+
+---
+
+## Why CareSync Exists: Background, Problem & Solution Approach
+
+### Background
+* **Internal hospital systems:** Hospitals store core `hospitals`, `doctors`, and `patients` records inside their own internal Neon PostgreSQL database.
+* **External partner feeds:** Outside partners deliver daily `lab_results` and `insurance_providers` updates separately as CSV files in ADLS Gen2.
+* **Manual consolidation gap:** Combining data from all of these sources manually is slow, repetitive, and error-prone.
+
+### Problem
+> [!WARNING]
+> Without automation and observability, data stays fragmented and stakeholders only discover pipeline issues after downstream reports are already wrong.
+
+* **Disconnected records:** Patient records, lab results, and insurance data reside in separate systems and do not align automatically.
+* **No scalable onboarding:** New hospitals, doctors, and partner files keep getting added, but there is no easy, repeatable way to onboard new data sources.
+* **Silent staleness:** Reports become outdated, and nobody notices ingestion gaps or failures until business/clinical reports are already inaccurate.
+
+### Solution Approach
+> [!TIP]
+> Every architectural decision in `caresync_adf` maps directly to solving these three operational problems:
+
+1. **Metadata-Driven Ingestion (Solves Onboarding & Source Diversity):**
+   * Azure Data Factory reads `ctrl.table_config` and `ctrl.watermark` in Azure SQL Database to ingest both PostgreSQL tables and ADLS CSV files via `FULL`, `APPEND`, and `MERGE` (incremental) patterns—allowing new tables or feeds to be onboarded through configuration rows rather than custom pipelines.
+2. **Step-by-Step Medallion Architecture in Databricks (Solves Siloed, Unaligned Data):**
+   * Data progresses cleanly from **Landing** → **Bronze** (raw ingested history with audit timestamps) → **Silver** (verified, deduplicated/merged tables + calendar dimension) → **Gold** (business-ready tables: `patient_360`, `hospital_daily_summary`, `lab_test_trends` in Unity Catalog `adb_caresync`).
+3. **Automated Audit Logging & Email Alerting (Solves Silent Failures):**
+   * Every pipeline run and table load records its start/end time, status (`IN_PROGRESS`, `SUCCESS`, `FAILED`), and `records_written` in `ctrl.audit_log`, and `PL_SEND_EMAIL` sends a run status summary via Azure Logic Apps so issues are caught right away.
 
 ---
 
